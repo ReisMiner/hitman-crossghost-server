@@ -43,7 +43,7 @@ test('real HTTP/UDP: room lifecycle, auth, channels, replay, rebinding and expir
     t.after(() => { host.close(); guest.close(); other.close(); });
     async function post(path, values) {
         const result = await fetch(`http://127.0.0.1:${address.httpPort}/v1/rooms/${path}`, {
-            method: 'POST', body: fieldsEncode({ Protocol: '1', Build: '3.290.1.0', ...values }),
+            method: 'POST', body: fieldsEncode({ Protocol: '1', ...values }),
         });
         return { status: result.status, fields: fieldsDecode(Buffer.from(await result.arrayBuffer())) };
     }
@@ -101,4 +101,6 @@ test('real HTTP/UDP: room lifecycle, auth, channels, replay, rebinding and expir
     assert.equal(unpack(await host.receive(), rh).kind, Kind.ack);
     assert.equal((await post('join', { Store: 'epic', RoomCode: rh.RoomCode })).status, 200);
     assert.equal((await post('create', { Store: 'epic', Protocol: '99' })).status, 409);
+    // Only the room protocol is checked; any game build (or none) is accepted.
+    assert.equal((await post('create', { Store: 'epic', Build: '0.0.0.0' })).status, 201);
 });
