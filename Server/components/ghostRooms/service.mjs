@@ -3,6 +3,11 @@ import dgram from 'node:dgram';
 import { randomBytes, randomInt } from 'node:crypto';
 import { fieldsDecode, fieldsEncode, Kind, packetDecode, packetEncode, ReplayWindow } from './protocol.mjs';
 
+// Room wire protocol shared with the CrossGhost DLL (kProtocol in room_client.cpp).
+// Bump it only when the room HTTP/UDP protocol changes. The game build is not
+// checked, so HITMAN updates need no server change.
+const PROTOCOL = '1';
+
 // Five digits keep codes easy to share. Joins are rate-limited per IP and a room
 // accepts one guest, so guessing is bounded; maxRooms stays far below 100000.
 const roomCode = () => String(randomInt(100000)).padStart(5, '0');
@@ -47,11 +52,11 @@ export function createRoomService({ backendUrl = '', host = '127.0.0.1', udpPort
     }
     function credentials(room, peer, role) {
         return { RoomId: room.id, RoomCode: room.code, Token: peer.token.toString('hex'), Role: String(role),
-            UdpPort: String(advertisedUdpPort ?? boundUdpPort), BackendUrl: backendUrl, Protocol: '1' };
+            UdpPort: String(advertisedUdpPort ?? boundUdpPort), BackendUrl: backendUrl, Protocol: PROTOCOL };
     }
     async function handleRequest(req, res) {
         if (req.method === 'GET' && req.url === '/healthz') { res.writeHead(200); res.end('ok'); return; }
-        if (req.method === 'GET' && req.url === '/v1/config') { reply(res, 200, { BackendUrl: backendUrl, Protocol: '1' }); return; }
+        if (req.method === 'GET' && req.url === '/v1/config') { reply(res, 200, { BackendUrl: backendUrl, Protocol: PROTOCOL }); return; }
         if (req.method !== 'POST' || !['/v1/rooms/create', '/v1/rooms/join', '/v1/rooms/leave'].includes(req.url)) {
             reply(res, 404, { Error: 'Unknown room operation' }); return;
         }
@@ -81,8 +86,8 @@ export function createRoomService({ backendUrl = '', host = '127.0.0.1', udpPort
                 }
                 reply(res, 200, { Status: 'Closed' }); return;
             }
-            if (fields.Protocol !== '1' || fields.Build !== '3.290.1.0') {
-                reply(res, 409, { Error: 'Incompatible client protocol or game build' }); return;
+            if (fields.Protocol !== PROTOCOL) {
+                reply(res, 409, { Error: 'Incompatible client protocol; update CrossGhost' }); return;
             }
             if (req.url === '/v1/rooms/create') {
                 if (fields.Store !== 'epic' && fields.Store !== 'steam') { reply(res, 409, { Error: 'Unsupported host storefront' }); return; }
