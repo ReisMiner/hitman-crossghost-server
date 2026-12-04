@@ -1,6 +1,6 @@
 # CrossGhost server
 
-The server behind [CrossGhost](https://git.ramon.cc/ramon/crossghost): HITMAN 3
+The server behind [CrossGhost](https://github.com/ReisMiner/hitman-crossghost): HITMAN 3
 Ghost Mode crossplay between Steam and Epic Games players, on every Ghost Mode
 map. The public instance runs at **hitmanghost.ramon.cc**.
 
@@ -14,8 +14,8 @@ The setup process for players is super simple. You'll need the requirements down
 
 - [ZHMModSDK](https://github.com/OrfeasZ/ZHMModSDK) installed
 - [Simple Mod Framework (SMF)](https://github.com/atampy25/simple-mod-framework) installed
-- [CrossGhost](https://git.ramon.cc/ramon/crossghost/releases/latest) (`CrossGhost.dll`) downloaded
-- [CrossGhost Assets](https://git.ramon.cc/ramon/crossghost-assets/releases/latest) (`ramoncc.CrossGhostAssets`) deployed with SMF
+- [CrossGhost](https://github.com/ReisMiner/hitman-crossghost/releases/latest) (`CrossGhost.dll`) downloaded
+- [Ghost Mode assets mod](https://github.com/hitmaps/ghost-mode) (`HITMAPS.GhostModeEnabler`) deployed with SMF
 
 The DLL connects the game to hitmanghost.ramon.cc by itself. No patcher is needed.
 

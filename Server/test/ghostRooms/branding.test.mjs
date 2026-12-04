@@ -30,7 +30,7 @@ test('the Current Server tile shows the public host', async () => {
 test('the repository tile links the CrossGhost server', async () => {
     const dashboard = await readFile(new URL('../../menudata/h3/menusystem/pages/hub/dashboard/dashboard.json', import.meta.url), 'utf8');
     assert.match(dashboard, /"title": "CrossGhost"/);
-    assert.match(dashboard, /"url": "https:\/\/git\.ramon\.cc\/ramon\/crossghost-server"/);
+    assert.match(dashboard, /"url": "https:\/\/github\.com\/ReisMiner\/hitman-crossghost-server"/);
     assert.match(dashboard, /crossghost_livetile\.png/);
     assert.doesNotMatch(dashboard, /localghost|gitlab/i);
 });

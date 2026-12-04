@@ -1,7 +1,13 @@
 # CrossGhost server: one container
 
-The [CrossGhost server](https://git.ramon.cc/ramon/crossghost-server) runs the game backend, room-code API and authenticated UDP relay in
+The [CrossGhost server](https://github.com/ReisMiner/hitman-crossghost-server) runs the game backend, room-code API and authenticated UDP relay in
 one Node process. Everything needed to deploy is inside this repository.
+
+## Installation for Players
+
+Best approach is to use the hosted server at https://hitmanghost.ramon.cc. Install instructions for the mod are there too!
+
+If you want to run it locally on the PC, you can follow the Deployment steps below.
 
 ## Deploy
 
@@ -78,7 +84,7 @@ docker compose up -d --build
 
 ## Player flow
 
-With `CrossGhost.dll` and the CrossGhost Assets mod (`ramoncc.CrossGhostAssets`) installed, either storefront
+With `CrossGhost.dll` and the Ghost Mode assets mod (`HITMAPS.GhostModeEnabler`) installed, either storefront
 selects a map/lobby and presses **Host**. They share the five-digit room code.
 The other player enters that code and presses **Join**. The DLL configures the
 game backend automatically. Both Epic-host/Steam-guest and Steam-host/Epic-guest

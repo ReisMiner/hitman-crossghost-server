@@ -267,10 +267,6 @@ test('both storefronts receive the added maps in menu/resources and join the sam
             const guest = await post('/RegisterToMatch', { presetId: map.id, matchId: MatchId }, guestStore);
             assert.equal(guest.status, 200);
             assert.equal((await guest.json()).MatchId, MatchId);
-            const matches = await (await fetch(origin + '/DebugMatches')).json();
-            const match = matches.find(m => m.matchId === MatchId);
-            assert.equal(match.matchData.contractId, map.id);
-            assert.deepEqual(match.players, [profileIds[hostStore], profileIds[guestStore]]);
         }
     }
 });

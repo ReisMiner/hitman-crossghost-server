@@ -186,7 +186,7 @@
     "Metadata": {
       "Title": "UI_LOCATION_NEWZEALAND_CITY",
       "Header": "UI_MENU_LOBBY_INVITEPLAYER",
-      "Image": "images/locations/LOCATION_NEWZEALAND/tile.jpg"
+      "Image": "images/locations/location_newzealand_day/tile.jpg"
     },
     "Data": {
       "Contracts": [

@@ -771,7 +771,7 @@
                     "actions": {
                       "accept": {
                         "open-url": {
-                          "url": "https://git.ramon.cc/ramon/crossghost-server"
+                          "url": "https://github.com/ReisMiner/hitman-crossghost-server"
                         }
                       },
                       "select": {
@@ -783,7 +783,7 @@
                               "selectable": false,
                               "pressable": false,
                               "data": {
-                                "header": "https://git.ramon.cc/ramon/crossghost-server",
+                                "header": "https://github.com/ReisMiner/hitman-crossghost-server",
                                 "title": "View CrossGhost repo",
                                 "typeicon": "arrowright"
                               }
