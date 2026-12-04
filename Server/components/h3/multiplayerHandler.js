@@ -86,7 +86,7 @@ app.post('/RegisterToMatch', express.json(), async (req, res) => {
         }
         // The host's menu hides maps it does not own; a cross-store guest
         // reaches the match without that check, so apply it here.
-        const missing = await clientEntitlements.missingForContract(req.jwt.unique_name, match.MatchData.contractId);
+        const missing = await clientEntitlements.missingForContract(req.gameVersion, req.jwt.unique_name, match.MatchData.contractId);
         if (!rejoin && missing.length) {
             console.info(`RegisterToMatch: ${req.jwt.unique_name} does not own ${missing.join(', ')} for contract ${match.MatchData.contractId}`);
             res.status(403).end();

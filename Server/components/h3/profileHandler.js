@@ -17,13 +17,15 @@ const app = express.Router();
 
 app.post('/ProfileService/GetPlatformEntitlements', express.json(), getEntitlements);
 
-app.post('/ProfileService/SetClientEntitlements', express.json(), (req, res) => {
-    const owned = clientEntitlements.setReported(req.jwt.unique_name, req.body && req.body.entitlements);
-    if (!owned) {
+app.post('/ProfileService/SetClientEntitlements', express.json(), async (req, res) => {
+    const report = await clientEntitlements.setReported(req.gameVersion, req.jwt.unique_name, req.jwt.platform, req.body && req.body.entitlements);
+    if (!report) {
         console.warn('SetClientEntitlements: unexpected body', JSON.stringify(req.body).slice(0, 300));
-    } else if (!clientEntitlements.isCheckable(owned)) {
-        // Map ownership cannot be checked for this player; log the format to extend the check.
-        console.warn(`SetClientEntitlements: ${owned.size} entries without LOCATION_ names`, JSON.stringify([...owned].slice(0, 12)));
+    } else if (report.owned.size === 0) {
+        console.warn(`SetClientEntitlements: ${req.jwt.unique_name} (${req.jwt.platform}) reported no products; map ownership not checked`);
+    } else {
+        const unowned = clientEntitlements.unownedLocations(report);
+        console.info(`SetClientEntitlements: ${req.jwt.unique_name} (${req.jwt.platform}) owns ${report.owned.size} products; maps not owned: ${unowned.join(', ') || 'none'}`);
     }
     res.json(null);
 });

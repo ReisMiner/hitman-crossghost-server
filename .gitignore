@@ -16,6 +16,9 @@ Server/userdata/*/users/**
 # except IOI profile
 !Server/userdata/*/users/fadb923c-e6bb-4283-a537-eb4d1150262e.json
 
+# no store ownership reports (SetClientEntitlements)
+Server/userdata/*/entitlements/
+
 # no external id => profile id bindings
 Server/userdata/*/*ids/**
 # but keep the folders
