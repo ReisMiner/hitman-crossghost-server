@@ -140,7 +140,8 @@ app.post('/ProfileService/ResolveProfiles', express.json(), async (req, res) => 
 });
 
 app.post('/ProfileService/ResolveGamerTags', express.json(), async (req, res) => {
-    // Todo?: not sure how this works
+    // Gamertags are grouped by the player's platform; the game tags players
+    // from another platform with it (e.g. "[steam]" or "[epic]").
     let profiles = await resolveProfiles(req.body.profileIds, req.gameVersion);
     let result = {};
     for (const profile of profiles) {
@@ -148,8 +149,9 @@ app.post('/ProfileService/ResolveGamerTags', express.json(), async (req, res) =>
             result.dev = result.dev || {};
             result.dev[profile.Id] = "";
         } else if (profile.Gamertag) {
-            result.steam = result.steam || {};
-            result.steam[profile.Id] = profile.Gamertag;
+            const platform = profile.LinkedAccounts.epic ? 'epic' : 'steam';
+            result[platform] = result[platform] || {};
+            result[platform][profile.Id] = profile.Gamertag;
         }
     }
 
