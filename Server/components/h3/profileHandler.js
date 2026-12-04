@@ -9,6 +9,7 @@ const uuid = require('uuid');
 
 const { MaxPlayerLevel, UUIDRegex } = require('../utils.js');
 const { getEntitlements } = require('./platformEntitlements.js');
+const clientEntitlements = require('./clientEntitlements.js');
 
 const app = express.Router();
 
@@ -17,6 +18,13 @@ const app = express.Router();
 app.post('/ProfileService/GetPlatformEntitlements', express.json(), getEntitlements);
 
 app.post('/ProfileService/SetClientEntitlements', express.json(), (req, res) => {
+    const owned = clientEntitlements.setReported(req.jwt.unique_name, req.body && req.body.entitlements);
+    if (!owned) {
+        console.warn('SetClientEntitlements: unexpected body', JSON.stringify(req.body).slice(0, 300));
+    } else if (!clientEntitlements.isCheckable(owned)) {
+        // Map ownership cannot be checked for this player; log the format to extend the check.
+        console.warn(`SetClientEntitlements: ${owned.size} entries without LOCATION_ names`, JSON.stringify([...owned].slice(0, 12)));
+    }
     res.json(null);
 });
 

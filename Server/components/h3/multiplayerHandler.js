@@ -7,6 +7,7 @@ const uuid = require('uuid');
 const { readFile } = require('atomically');
 
 const eventHandler = require('./eventHandler.js');
+const clientEntitlements = require('./clientEntitlements.js');
 const { generateUserCentricMultiple } = require('./menuData.js');
 
 const app = express.Router();
@@ -81,6 +82,14 @@ app.post('/RegisterToMatch', express.json(), async (req, res) => {
         const rejoin = match.Players.includes(req.jwt.unique_name);
         if (!rejoin && match.Players.length >= MAX_MATCH_PLAYERS) {
             res.status(409).end(); // match is full
+            return;
+        }
+        // The host's menu hides maps it does not own; a cross-store guest
+        // reaches the match without that check, so apply it here.
+        const missing = await clientEntitlements.missingForContract(req.jwt.unique_name, match.MatchData.contractId);
+        if (!rejoin && missing.length) {
+            console.info(`RegisterToMatch: ${req.jwt.unique_name} does not own ${missing.join(', ')} for contract ${match.MatchData.contractId}`);
+            res.status(403).end();
             return;
         }
         match.Players.forEach(playerId => eventHandler.enqueuePushMessage(playerId, {
