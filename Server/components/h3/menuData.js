@@ -15,6 +15,7 @@ const {
     getDefaultLoadout,
     unlockOrderComparer,
     publicHost,
+    publicOrigin,
 } = require('../utils.js');
 const { resolveProfiles } = require('./profileHandler.js');
 const { contractSessions } = require('./eventHandler.js');
@@ -106,7 +107,8 @@ app.get('/dashboard/Dashboard_Category_:category/:subscriptionId/:type/:id/:mode
 });
 
 // The hub's "Current Server" tile: menudata/h3/serverTile.json if present,
-// otherwise the template showing this server's public host.
+// otherwise the template showing this server's public host. Pressing the tile
+// opens the server's landing page at PUBLIC_ORIGIN.
 async function loadServerTile() {
     return readFile(path.join('menudata', 'h3', 'serverTile.json')).then(file => {
         return JSON.parse(file);
@@ -116,7 +118,12 @@ async function loadServerTile() {
         }
         const host = publicHost();
         const tile = JSON.parse(await readFile(path.join('menudata', 'h3', 'serverTile.template.json')));
-        return { ...tile, title: host, select: { header: 'Current Server', title: host, icon: tile.icon } };
+        return {
+            ...tile,
+            title: host,
+            url: publicOrigin(),
+            select: { header: 'Current Server', title: host, icon: tile.icon },
+        };
     });
 }
 
@@ -127,19 +134,8 @@ app.get('/Hub', async (req, res) => {
         template: await getTemplate('hub', req.gameVersion),
         data: {
             ServerTile: serverTile,
-            DashboardData: [{
-                Id: '25739126-6a40-4b0b-b9a6-5da1b737190b',
-                Type: 'ContractList',
-                Title: 'UI_HEADLINE_PLAY_CONTRACT_ATTACK',
-                Text: 'UI_CONTRACT_LOTUS_GROUP_TITLE',
-                Date: '2020-01-01T00:00:00.0000000Z',
-                SubscriptionId: '10000000-0000-0000-0000-000000000000',
-                Priority: 40.0,
-                Properties: {
-                    ContractId: '25739126-6a40-4b0b-b9a6-5da1b737190b',
-                    DashboardCategory: 'Dashboard_Category_Escalation',
-                },
-            }], // TODO
+            // The Featured tab has no contracts tile (dashboard.json), so no DashboardData.
+            DashboardData: [],
             DestinationsData: [], // TODO
             CreateContractTutorial: {}, // TODO
             LocationsData: {}, // TODO
