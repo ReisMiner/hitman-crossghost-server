@@ -13,6 +13,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const hawkesBay = '8fcf8f5d-0fe9-47d7-bff3-d747d0cd1e89';
 const haven = '5e895adf-9879-44d9-b43f-13bb24e897bc';
 const paris = '59d1caab-2056-4f4b-a921-9958ef0a88eb';
+const newYork = '5352638d-41e4-4761-845b-5a963c172af2';
 const addedMaps = [
     { id: hawkesBay, title: 'UI_LOCATION_NEWZEALAND_CITY', location: 'LOCATION_NEWZEALAND',
         resources: 9, targetBrick: 'assembly:/_pro/scenes/missions/sheep/versus_targets_newzealand.brick' },
@@ -55,9 +56,6 @@ test('H3 presets reference complete Ghost Mode contracts, including Hawke\'s Bay
         assert.equal(dedicated.Metadata.Title, map.title);
         assert.equal(dedicated.Data.Properties.mode, 'invite');
         assert.deepEqual(dedicated.Data.Contracts, [map.id]);
-        for (const preset of presets.filter(p => p.Metadata.IsDefault)) {
-            assert.ok(preset.Data.Contracts.includes(map.id), `all-map pools include ${map.title}`);
-        }
     }
 
     const contract = await json(`contractdata/${hawkesBay}.json`);
@@ -121,9 +119,6 @@ test('Creator maps: one invite preset each, contracts match the game location da
         // The game names some tiles differently (LOCATION_EDGY/edgy_tile.jpg, LOCATION_siberia_graduation/...): use the location icon.
         assert.equal(preset.Metadata.Image, sublocation.Properties.Icon, `${key} tile image`);
         assert.match(preset.Metadata.Title, /^UI_LOCATION_[A-Z_]+_CITY$/);
-        // Pools stay playable: a map joins Random/Quick Match only after its bricks ship.
-        for (const pool of presets.filter(p => p.Metadata.IsDefault))
-            assert.ok(!pool.Data.Contracts.includes(id), `${key} must not be in ${pool.Metadata.Title} yet`);
         for (const [ignoreFile, rules] of Object.entries(ignores))
             assert.ok(rules.includes(`!Server/contractdata/${id}.json`), `${ignoreFile} must ship ${key}`);
     }
@@ -143,11 +138,13 @@ test('map presets are listed in the game\'s destination order', async () => {
     assert.deepEqual(orders, [...orders].sort((a, b) => a - b));
     assert.deepEqual(presets.slice(0, 2).map(p => p.Metadata.Title), ['UI_MENU_LOBBY_MAP_RANDOM', 'UI_MENU_LOBBY_QUICKMATCH']);
     assert.deepEqual(presets.slice(2, 2 + maps.length), maps, 'maps follow the pools as one block');
-    for (const pool of presets.filter(p => p.Metadata.IsDefault)) {
-        const poolOrders = [];
-        for (const id of pool.Data.Contracts) poolOrders.push(await order(id));
-        assert.deepEqual(poolOrders, [...poolOrders].sort((a, b) => a - b), `${pool.Metadata.Title} contracts in game order`);
-    }
+    // Pools list contract IDs, which differ from the preset ID for Miami and
+    // Santa Fortuna. Random Map and Quick Match pick every map except the DLC
+    // maps Haven and New York (H2 Expansion): the server picks the map without
+    // checking that the host owns it.
+    const pool = maps.map(p => p.Data.Contracts[0]).filter(id => id !== haven && id !== newYork);
+    for (const preset of presets.filter(p => p.Metadata.IsDefault))
+        assert.deepEqual(preset.Data.Contracts, pool, `${preset.Metadata.Title} has every map but Haven and New York, in game order`);
 });
 
 test('Haven uses the base Stingray scene and only the merged Ghost Mode bricks', async () => {

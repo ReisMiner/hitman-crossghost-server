@@ -15,6 +15,7 @@ const {
     getDefaultLoadout,
     unlockOrderComparer,
     publicHost,
+    publicOrigin,
 } = require('../utils.js');
 const { resolveProfiles } = require('./profileHandler.js');
 const { contractSessions } = require('./eventHandler.js');
@@ -106,7 +107,8 @@ app.get('/dashboard/Dashboard_Category_:category/:subscriptionId/:type/:id/:mode
 });
 
 // The hub's "Current Server" tile: menudata/h3/serverTile.json if present,
-// otherwise the template showing this server's public host.
+// otherwise the template showing this server's public host. Pressing the tile
+// opens the server's landing page at PUBLIC_ORIGIN.
 async function loadServerTile() {
     return readFile(path.join('menudata', 'h3', 'serverTile.json')).then(file => {
         return JSON.parse(file);
@@ -116,7 +118,12 @@ async function loadServerTile() {
         }
         const host = publicHost();
         const tile = JSON.parse(await readFile(path.join('menudata', 'h3', 'serverTile.template.json')));
-        return { ...tile, title: host, select: { header: 'Current Server', title: host, icon: tile.icon } };
+        return {
+            ...tile,
+            title: host,
+            url: publicOrigin(),
+            select: { header: 'Current Server', title: host, icon: tile.icon },
+        };
     });
 }
 
