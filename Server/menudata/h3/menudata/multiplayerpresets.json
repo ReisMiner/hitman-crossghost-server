@@ -479,12 +479,12 @@
     "GameMode": "versus",
     "Metadata": {
       "Title": "UI_MENU_LOBBY_FEATURED_MATCH",
-      "Header": "UI_LOCATION_COLOMBIA_CITY",
-      "Image": "images/gamemodes/presets/tile_matchmaking_colombia.jpg"
+      "Header": "UI_LOCATION_COLORADO_CITY",
+      "Image": "images/locations/LOCATION_COLORADO/tile.jpg"
     },
     "Data": {
       "Contracts": [
-        "d5ad70f4-7dbb-4b2b-b183-061778a51468"
+        "581504c1-6336-4f9c-b53f-16a6436e199a"
       ],
       "Properties": {
         "mode": "matchmaking",

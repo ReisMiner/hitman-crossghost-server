@@ -29,7 +29,8 @@ const creatorHint = /^Ghost Mode Creator map (\S+) - /;
 const creatorMaps = async () => {
     const maps = [];
     for (const preset of await json(presetPath)) {
-        if (preset.Metadata.IsDefault || preset.Data.Contracts.length !== 1) continue;
+        // One invite preset per map; Featured Match (matchmaking) reuses a map's contract.
+        if (preset.Metadata.IsDefault || preset.Data.Properties.mode !== 'invite' || preset.Data.Contracts.length !== 1) continue;
         const contract = await json(`contractdata/${preset.Data.Contracts[0]}.json`);
         const key = contract.Metadata.CodeName_Hint.match(creatorHint)?.[1];
         if (key) maps.push({ key, id: contract.Metadata.Id, preset, contract, location: contract.Metadata.Location, resources: 6,
