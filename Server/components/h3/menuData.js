@@ -134,19 +134,8 @@ app.get('/Hub', async (req, res) => {
         template: await getTemplate('hub', req.gameVersion),
         data: {
             ServerTile: serverTile,
-            DashboardData: [{
-                Id: '25739126-6a40-4b0b-b9a6-5da1b737190b',
-                Type: 'ContractList',
-                Title: 'UI_HEADLINE_PLAY_CONTRACT_ATTACK',
-                Text: 'UI_CONTRACT_LOTUS_GROUP_TITLE',
-                Date: '2020-01-01T00:00:00.0000000Z',
-                SubscriptionId: '10000000-0000-0000-0000-000000000000',
-                Priority: 40.0,
-                Properties: {
-                    ContractId: '25739126-6a40-4b0b-b9a6-5da1b737190b',
-                    DashboardCategory: 'Dashboard_Category_Escalation',
-                },
-            }], // TODO
+            // The Featured tab has no contracts tile (dashboard.json), so no DashboardData.
+            DashboardData: [],
             DestinationsData: [], // TODO
             CreateContractTutorial: {}, // TODO
             LocationsData: {}, // TODO
