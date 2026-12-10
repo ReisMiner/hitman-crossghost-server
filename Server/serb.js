@@ -288,6 +288,11 @@ app.get('/', (req, res) => {
         root: '.'
     });
 });
+app.get('/favicon.svg', (req, res) => {
+    res.sendFile(path.join('static', 'favicon.svg'), {
+        root: '.'
+    });
+});
 
 // --- Everything below requires authentication or points to /resources-{serverVersion}/* ---
 
