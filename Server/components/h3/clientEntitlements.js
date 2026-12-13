@@ -70,6 +70,11 @@ function locationProducts(p) {
 }
 const LOCATION_PRODUCTS = { epic: locationProducts(EPIC), steam: locationProducts(STEAM) };
 
+// Locations every account may play in Ghost Mode, owned or not: free accounts
+// (the free starter pack) keep these. The ICA Facility needs no entitlement at
+// all. CrossGhost does not check them for Steam guests either (game_maps.h).
+const FREE_LOCATIONS = new Set(['LOCATION_COASTALTOWN', 'LOCATION_NEWZEALAND', 'LOCATION_MIAMI', 'LOCATION_COLOMBIA']);
+
 // The product this platform's game checks for an entitlement, or null when it
 // cannot be checked: unknown, or not one the game is asked about (never reported).
 function productFor(platform, name) {
@@ -148,12 +153,14 @@ async function contractEntitlements(contractId) {
 }
 
 // The contract's required entitlements this profile does not own. Empty when it
-// owns them all, or when ownership is unknown: no report, an empty report (a
-// failed store query), or a platform or location without a known product.
+// owns them all, when they are all free (FREE_LOCATIONS), or when ownership is
+// unknown: no report, an empty report (a failed store query), or a platform or
+// location without a known product.
 async function missingForContract(gameVersion, profileId, contractId) {
     const report = await getReported(gameVersion, profileId);
     if (!report || report.owned.size === 0) return [];
     return (await contractEntitlements(contractId)).filter(name => {
+        if (FREE_LOCATIONS.has(name)) return false;
         const product = productFor(report.platform, name);
         return product && !report.owned.has(product);
     });

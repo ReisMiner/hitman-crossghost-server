@@ -23,6 +23,9 @@ const addedMaps = [
         resources: 6, targetBrick: 'assembly:/_pro/scenes/missions/paris/versus_targets_paris.brick' },
 ];
 const presetPath = 'menudata/h3/menudata/multiplayerpresets.json';
+// Maps free accounts keep in Ghost Mode: their contracts list no entitlements.
+// The game greys out a map tile whose contract lists one the account does not own.
+const freeEntitlements = new Set(['LOCATION_COASTALTOWN', 'LOCATION_NEWZEALAND']);
 const json = async relative => JSON.parse(await readFile(path.join(root, relative), 'utf8'));
 // Maps whose Ghost bricks the GhostModeCreator plugin creates in the merged mod.
 const creatorHint = /^Ghost Mode Creator map (\S+) - /;
@@ -86,6 +89,7 @@ test('Creator maps: one invite preset each, contracts match the game location da
         'whittleton-creek', 'ambrose-island', 'isle-of-sgail', 'new-york', 'dubai', 'dartmoor', 'berlin', 'chongqing', 'mendoza']);
     const locations = new Map((await json('userdata/h3/allunlockables.json')).filter(u => u.Type === 'location').map(u => [u.Id, u]));
     const hawkes = await json(`contractdata/${hawkesBay}.json`);
+    assert.deepEqual(hawkes.Metadata.Entitlements, [], 'Hawke\'s Bay is free');
     const presets = await json(presetPath);
     const ignores = {};
     for (const ignoreFile of ['.gitignore', '.dockerignore'])
@@ -103,7 +107,8 @@ test('Creator maps: one invite preset each, contracts match the game location da
     for (const { key, id, preset, contract } of maps) {
         const sublocation = locations.get(contract.Metadata.Location);
         assert.equal(sublocation?.Subtype, 'sublocation', `${key} location`);
-        assert.deepEqual(contract.Metadata.Entitlements, sublocation.Properties.Entitlements ?? [], `${key} entitlements`);
+        const entitlements = (sublocation.Properties.Entitlements ?? []).filter(name => !freeEntitlements.has(name));
+        assert.deepEqual(contract.Metadata.Entitlements, entitlements, `${key} entitlements`);
         assert.match(contract.Metadata.ScenePath, /^assembly:\/_pro\/scenes\/missions\/[a-z0-9_/]+\.entity$/);
         const folder = contract.Data.Bricks[0].match(/^(assembly:\/_pro\/scenes\/missions\/.+)\/versus_targets_([a-z]+)\.brick$/);
         assert.ok(folder, `${key} target brick`);

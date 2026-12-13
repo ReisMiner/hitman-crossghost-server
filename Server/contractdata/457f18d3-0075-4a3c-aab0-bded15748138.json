@@ -117,7 +117,7 @@
         ]
       }
     ],
-    "Entitlements": ["LOCATION_COASTALTOWN"],
+    "Entitlements": [],
     "ScenePath": "assembly:/_pro/scenes/missions/coastaltown/_scene_octopus.entity",
     "Type": "vsrace",
     "UserData": null,
