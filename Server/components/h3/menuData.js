@@ -327,12 +327,16 @@ app.get('/stashpoint', async (req, res) => {
     res.json(stashData);
 });
 
+// Quick Match and Featured Match (mode "matchmaking") stay hidden until matchmaking works.
+const SHOW_MATCHMAKING_PRESETS = false;
+
 app.get('/multiplayerpresets', async (req, res) => { // /multiplayerpresets?gamemode=versus&disguiseUnlockableId=TOKEN_OUTFIT_HOT_SUMMER_SUIT
     if (req.query.gamemode !== 'versus') { // not sure what happens here
         res.status(400).send('invalid gamemode');
         return;
     }
-    const presets = JSON.parse(await readFile(path.join('menudata', 'h3', 'menudata', 'multiplayerpresets.json')));
+    const presets = JSON.parse(await readFile(path.join('menudata', 'h3', 'menudata', 'multiplayerpresets.json')))
+        .filter(preset => SHOW_MATCHMAKING_PRESETS || preset.Data.Properties.mode !== 'matchmaking');
     const userData = JSON.parse(await readFile(path.join('userdata', req.gameVersion, 'users', `${req.jwt.unique_name}.json`)));
     const contractIds = new Set();
     for (const preset of presets) {
