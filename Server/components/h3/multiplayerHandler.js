@@ -8,6 +8,7 @@ const { readFile } = require('atomically');
 
 const eventHandler = require('./eventHandler.js');
 const clientEntitlements = require('./clientEntitlements.js');
+const { matchmaker, MatchmakingError, parseLobbyId } = require('./matchmaker.js');
 const { generateUserCentricMultiple } = require('./menuData.js');
 
 const app = express.Router();
@@ -80,6 +81,11 @@ app.post('/RegisterToMatch', express.json(), async (req, res) => {
     } else if (activeMatches.has(req.body.matchId)) { // join existing match
         let match = activeMatches.get(req.body.matchId);
         const rejoin = match.Players.includes(req.jwt.unique_name);
+        // A matchmaking match belongs to the two players it was made for.
+        if (match.Matchmade && !match.Matchmade.includes(req.jwt.unique_name)) {
+            res.status(403).end();
+            return;
+        }
         if (!rejoin && match.Players.length >= MAX_MATCH_PLAYERS) {
             res.status(409).end(); // match is full
             return;
@@ -158,12 +164,67 @@ app.post('/SetMatchData', express.json(), (req, res) => {
     }
 });
 
-app.post('/RegisterToPreset', express.json(), (req, res) => { // matchmaking
-    console.log('RegisterToPreset request', JSON.stringify(req.body));
-    // TODO: implement matchmaking
-    // req.body.presetId
-    // req.body.lobbyId (this is just a timestamp?)
-    res.status(501).end();
+// Matchmaking (matchmaker.js). The game sends presetId, its lobbyId,
+// reportedNatType, previousFailedMatch and platformBlocklist; the reply is a
+// ticket, and the match arrives later as a push message.
+app.post('/RegisterToPreset', express.json(), async (req, res) => {
+    const { presetId, lobbyId, previousFailedMatch } = req.body ?? {};
+    const userId = req.jwt.unique_name;
+    const presets = JSON.parse(await readFile(path.join('menudata', 'h3', 'menudata', 'multiplayerpresets.json')));
+    const preset = typeof presetId === 'string' ? presets.find(candidate => candidate.Id === presetId) : null;
+    const contracts = preset?.Data?.Contracts;
+    if (!preset || preset.Data.Properties?.mode !== 'matchmaking' || !Array.isArray(contracts)) {
+        console.info('RegisterToPreset: unknown or non-matchmaking preset requested');
+        res.status(404).end();
+        return;
+    }
+    const lobby = parseLobbyId(lobbyId);
+    if (!lobby) {
+        res.status(400).end();
+        return;
+    }
+    // Only maps this player can play: a Steam CrossGhost reports its products in
+    // the lobby id; otherwise the store report (or no check without one).
+    const playable = [];
+    for (const contractId of contracts) {
+        const missing = lobby.packs
+            ? await clientEntitlements.missingForPacks(lobby.packs, contractId)
+            : await clientEntitlements.missingForContract(req.gameVersion, userId, contractId);
+        if (!missing.length) playable.push(contractId);
+    }
+    try {
+        const ticket = matchmaker.register({ userId, platform: req.jwt.platform, presetId, lobbyId, playable,
+            previousFailedMatch: typeof previousFailedMatch === 'string' ? previousFailedMatch : '' });
+        console.log(`RegisterToPreset: ${userId} queued for ${presetId} (${playable.length} maps)`);
+        res.json({ TicketId: ticket.id });
+    } catch (error) {
+        if (!(error instanceof MatchmakingError)) throw error;
+        console.info(`RegisterToPreset: ${userId}: ${error.message}`);
+        res.status(error.status).end();
+    }
+});
+
+// Creates the match both players then register to, and tells each player.
+matchmaker.configure({
+    onMatch({ matchId, contractId, host, guest }) {
+        if (activeMatches.size >= MAX_MATCHES) cleanupMatches();
+        activeMatches.set(matchId, {
+            MatchData: { contractId },
+            Players: [],
+            Matchmade: [host.userId, guest.userId],
+            lastActivity: Date.now(),
+        });
+        for (const player of [host, guest]) {
+            eventHandler.enqueuePushMessage(player.userId, {
+                MatchId: matchId,
+                State: 0, // match found
+                Lobby: player.lobby,
+                TicketId: player.ticketId,
+                MatchData: { contractId },
+            }, eventHandler.PUSH_MATCHMAKING);
+        }
+        console.log(`Matchmaking: ${host.userId} hosts ${guest.userId} in ${matchId} (${contractId})`);
+    },
 });
 
 app.cleanupMatches = cleanupMatches;

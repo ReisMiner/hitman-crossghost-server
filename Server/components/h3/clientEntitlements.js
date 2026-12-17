@@ -69,6 +69,9 @@ function locationProducts(p) {
     };
 }
 const LOCATION_PRODUCTS = { epic: locationProducts(EPIC), steam: locationProducts(STEAM) };
+// The same table by product name (H1, H2, ...): the products a CrossGhost Steam
+// player reports in its matchmaking lobby id (matchmaker.js).
+const LOCATION_PACKS = locationProducts(Object.fromEntries(Object.keys(STEAM).map(name => [name, name])));
 
 // Locations every account may play in Ghost Mode, owned or not: free accounts
 // (the free starter pack) keep these. The ICA Facility needs no entitlement at
@@ -166,4 +169,14 @@ async function missingForContract(gameVersion, profileId, contractId) {
     });
 }
 
-module.exports = { setReported, unownedLocations, missingForContract };
+// The contract's required locations not covered by `packs`, a Set of product
+// names (H1, H2, DUBAI, ...) the player says it owns. Free locations and
+// locations without a known product are never missing.
+async function missingForPacks(packs, contractId) {
+    return (await contractEntitlements(contractId)).filter(name => {
+        if (FREE_LOCATIONS.has(name) || !Object.hasOwn(LOCATION_PACKS, name)) return false;
+        return !packs.has(LOCATION_PACKS[name]);
+    });
+}
+
+module.exports = { setReported, unownedLocations, missingForContract, missingForPacks };

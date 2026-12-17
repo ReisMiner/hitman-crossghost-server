@@ -133,10 +133,19 @@ export function createRoomService({ backendUrl = '', host = '127.0.0.1', udpPort
         if (packet.kind === Kind.hello) send(room, peer, role, Kind.ack);
         else send(room, role === 0 ? room.guest : room.host, 1 - role, Kind.down, packet.channel, packet.payload);
     });
+    // Matchmaking (h3/matchmaker.js): a searching player's room must still have
+    // its host connected and no guest.
+    function isRoomOpen(code) {
+        const room = codes.get(code);
+        const time = now();
+        return !!room && !!room.host.endpoint && !room.guest &&
+            time - room.host.lastSeen <= leaseMs && time - room.created <= maxAgeMs;
+    }
     // send() callbacks consume individual UDP errors; surface socket-level errors.
     udp.on('error', err => { console.error('UDP service error:', err.message); });
     return {
         handleRequest,
+        isRoomOpen,
         async listen() {
             try {
                 await new Promise((resolve, reject) => {

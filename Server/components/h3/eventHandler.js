@@ -3,13 +3,19 @@
 
 const express = require('express');
 
+const { matchmaker } = require('./matchmaker.js');
+
 const app = express.Router();
 
 
 
 // /authentication/api/userchannel/EventsService/
 
-function encodePushMessage(timestamp, message) {
+// The envelope's category picks the game's handler; the JSON "Type" does not.
+const PUSH_MATCH = 3;        // RegisterToMatch updates: Type, PlayerId, MatchData
+const PUSH_MATCHMAKING = 2;  // RegisterToPreset results: State, Lobby, TicketId
+
+function encodePushMessage(timestamp, message, category = PUSH_MATCH) {
     let msgstr = JSON.stringify(message);
     let msglength = Buffer.byteLength(msgstr, 'utf8');
     let totallength = msglength + 8 + 80; // using a fixed length of 8 for the timestamp for now...
@@ -37,7 +43,8 @@ function encodePushMessage(timestamp, message) {
     offset = output.writeUInt16LE(0x0008, offset);
     offset = output.writeUInt16LE(0x000C, offset);
     offset = output.writeUInt32LE(0x0000000E, offset);
-    offset = output.writeUInt32BE(0x00010300, offset);
+    offset = output.writeUInt16BE(0x0001, offset);
+    offset = output.writeUInt16LE(category, offset);
 
     offset = output.writeUInt32LE(0x0c + 8, offset);
     offset = output.writeBigUInt64LE(timestamp, offset);
@@ -69,19 +76,19 @@ function addCapped(set, value) {
     if (set.size < MAX_SESSION_SET_SIZE || set.has(value)) set.add(value);
 }
 
-function enqueuePushMessage(userid, message) {
+function enqueuePushMessage(userid, message, category = PUSH_MATCH) {
     let userQueue;
     let time = process.hrtime.bigint();
     if (userQueue = messageQueue.get(userid)) {
         if (userQueue.length >= MAX_QUEUED_PER_USER) userQueue.shift();
         userQueue.push({
             time: time,
-            message: encodePushMessage(time, message),
+            message: encodePushMessage(time, message, category),
         });
     } else {
         userQueue = [{
             time: time,
-            message: encodePushMessage(time, message),
+            message: encodePushMessage(time, message, category),
         }];
         messageQueue.set(userid, userQueue);
     }
@@ -183,7 +190,8 @@ app.post('/SaveAndSynchronizeEvents4', express.json({ limit: '5Mb' }), (req, res
     res.json({
         SavedTokens: req.body.values.length ? saveEvents(req.body.userId, req.body.values) : null,
         NewEvents: newEvents || null,
-        NextPoll: 10.0,
+        // Players in matchmaking poll faster, so a match reaches them quickly.
+        NextPoll: matchmaker.poll(req.jwt.unique_name) ?? 10.0,
         PushMessages: pushMessages || null,
     });
 });
@@ -314,6 +322,7 @@ function cleanupQueues(now = process.hrtime.bigint()) {
 module.exports = {
     router: app,
     enqueuePushMessage,
+    PUSH_MATCHMAKING,
     enqueueEvent,
     contractSessions,
     newSession,

@@ -90,6 +90,26 @@ The other player enters that code and presses **Join**. The DLL configures the
 game backend automatically. Both Epic-host/Steam-guest and Steam-host/Epic-guest
 are supported.
 
+### Matchmaking
+
+**Quick Match** and the featured match use the game's own matchmaking
+(`MultiplayerService/RegisterToPreset`, `Server/components/h3/matchmaker.js`).
+While a player searches, the DLL opens a room and gives the game's lobby the id
+`cg:<room code>`; the Steam build appends `:<hex>`, the store packs it owns,
+because Steam never reports ownership. The server keeps one ticket per player
+and every second pairs two players of the same preset whose rooms are still
+open and who can both play one of the preset's maps. It creates that match and
+sends both players a push message naming it; the older ticket hosts. The
+game picks a push handler by the category in the message envelope, not by
+the JSON: matchmaking results use category 2, match updates category 3. The
+host's game recognises its own lobby id, and the guest's DLL joins the host's
+room, so nobody shares a code. Queued players poll every 2 s instead of 10 s.
+Players without the DLL send a storefront lobby id and are only paired with the
+same storefront, whose games join the host's lobby themselves. A search is
+dropped when its room closes, when its game stops polling for 45 s or after
+15 minutes. After a failed match its two players are not paired with each
+other for a minute, so someone else can be found first.
+
 ### Hawke's Bay
 
 The H3 menu lists every Ghost map in the game's destination order (see
@@ -227,6 +247,8 @@ been loaded in a Ghost match yet.
 - `Server/components/ghostRooms/` contains the binary room protocol and UDP relay.
   It preserves native RakNet/app payloads and uses per-member HMAC-SHA256 tokens,
   replay rejection, NAT rebinding, leases, two-player capacity and bounded traffic.
+- `Server/components/h3/matchmaker.js` queues and pairs matchmaking tickets;
+  `multiplayerHandler.js` serves `RegisterToPreset` and delivers the matches.
 - Existing game-facing Ghost Mode endpoints and the earlier experimental
   `GhostLobbyService` remain in their existing components. The DLL uses `/v1/rooms/*`.
 - The HTTP listener starts only after the UDP socket binds successfully. SIGTERM

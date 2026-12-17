@@ -13,6 +13,7 @@ const { extractToken, readToken, getServerVerObj, getGameVersionFromJWTPis, getG
 const h1router = require('./components/h1router.js');
 const h2router = require('./components/h2router.js');
 const h3router = require('./components/h3router.js');
+const { matchmaker } = require('./components/h3/matchmaker.js');
 
 let app = express();
 const publicUrl = new URL(process.env.PUBLIC_ORIGIN || DEFAULT_PUBLIC_ORIGIN);
@@ -411,6 +412,8 @@ async function start() {
         udpPort: Number(process.env.UDP_PORT ?? 30002),
         advertisedUdpPort: process.env.PUBLIC_UDP_PORT ? Number(process.env.PUBLIC_UDP_PORT) : undefined,
     });
+    // Matchmaking drops a searching player whose room has closed.
+    matchmaker.configure({ roomOpen: code => roomService.isRoomOpen(code) });
     try {
         const relay = await roomService.listen();
         await new Promise((resolve, reject) => {
