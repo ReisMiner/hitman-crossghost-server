@@ -1,159 +1,91 @@
 # CrossGhost server
 
-The server behind [CrossGhost](https://github.com/ReisMiner/hitman-crossghost): HITMAN 3
-Ghost Mode crossplay between Steam and Epic Games players, on every Ghost Mode
-map. The public instance runs at **hitmanghost.ramon.cc**.
+This is the server behind [CrossGhost](https://github.com/ReisMiner/hitman-crossghost), the mod that lets Epic Games and Steam players play HITMAN 3 Ghost Mode together. One Node.js process serves the game backend, the room code API and a UDP relay that carries the game traffic between both players.
 
-This fork is based on grappigegovert's previous work: [LocalGhost](https://gitlab.com/grappigegovert/localghost).
+There are two public servers. The EU server runs at https://hitmanghost.ramon.cc and is the default in the mod. The US server at https://gm.hitmaps.com is hosted by HITMAPS. Players can pick either one in the mod settings.
 
-## Players
+The server is a fork of [LocalGhost](https://gitlab.com/grappigegovert/localghost) by grappigegovert. Players do not need to install it. They only install the CrossGhost mod as described on https://hitmanghost.ramon.cc, and the mod connects the game to the server by itself.
 
-Fully detailed install instructions are here: https://hitmanghost.ramon.cc
+## Install for local use
 
-The setup process for players is super simple. You'll need the requirements down below:
+You need Node.js 22. Install the dependencies once and start the server from the `Server` folder:
 
-- [ZHMModSDK](https://github.com/OrfeasZ/ZHMModSDK) installed
-- [Simple Mod Framework (SMF)](https://github.com/atampy25/simple-mod-framework) installed
-- [CrossGhost](https://github.com/ReisMiner/hitman-crossghost/releases/latest) (`CrossGhost.dll`) downloaded
-- [Ghost Mode assets mod](https://github.com/hitmaps/ghost-mode) (`HITMAPS.GhostModeEnabler`) deployed with SMF
+```sh
+cd Server
+npm ci --omit=dev
+PUBLIC_ORIGIN=http://127.0.0.1:47047 PORT=47047 npm start
+```
 
-The DLL connects the game to hitmanghost.ramon.cc by itself. No patcher is needed.
+The game only talks to servers that are listed in the mod. To test a local server, add `http://127.0.0.1:47047` to the server list of the mod and build your own DLL (see Connect the mod below).
 
-## Server hosters
+## Deployment
 
-See [docs/crossghost-server.md](docs/crossghost-server.md) for the Docker
-deployment (`docker compose up -d --build`).
+The easiest way to deploy is Docker Compose. Clone the repository on your server and run this in its root folder:
 
-The install instructions for each of those is best found on their respective GitHub/Nexus Mods pages.
+```sh
+docker compose up -d --build
+```
 
-#### Original README (not applicable to players and server hosters anymore)
+This starts one container called `crossghost` with two ports:
 
-This started off as a barebones server replacement for ghost mode only, but it has grown a bit since.
+- TCP 47047 is the HTTP server. Put an HTTPS reverse proxy such as Caddy or nginx in front of it and forward the whole domain to this port with the paths unchanged.
+- UDP 30002 is the game relay. It must be reachable from the internet directly and cannot go through the HTTP proxy. Open it in your firewall.
 
-This project consists of two parts: a patcher, and a server.
+The domain must point to the same machine for HTTP and UDP. Players never need to open ports themselves.
 
-The server acts as a replacement of the IOI servers that Hitman usually connects to, and the patcher patches the game so it actually connects to this server instead of the official servers.
-- [Info for players](#players)
-- [Info for server hosters](#server-hosters)
-- [Info for developers](#developers)
+The defaults are set up for hitmanghost.ramon.cc. For your own domain, create a `.env` file next to `compose.yaml`:
 
-Things of note:
+```sh
+PUBLIC_ORIGIN=https://ghost.example.com
+```
 
-- While using this, there is no connection at all to any IOI server (I think). This means you will not have your regular progression data, and right now, no progression at all. To still have some freedom in suit selection, all unlockable disguises are made available.
-- The server sends a modified main menu, so the only thing available will be ghost mode, the options screen and possibly custom contracts.
-- On mission completion the game will grant you a placeholder challenge 'Old rusty wrench'. I did that because the screen looks so empty otherwise.
-- Ghost mode matchmaking is (still) not implemented. Inviting is the way to go.
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PUBLIC_ORIGIN` | `https://hitmanghost.ramon.cc` | Public address of the server, without a path |
+| `HTTP_PORT` | `47047` | Host port of the HTTP server |
+| `RELAY_PORT` | `30002` | Host port of the UDP relay, also sent to players |
+| `TRUST_PROXY` | `single` | Which proxy is trusted for the client address used in rate limits. `single` trusts one proxy in front of the server. `loopback` and `none` also work |
 
-##### Players
+All URLs the server sends to the game use `PUBLIC_ORIGIN`, no matter which host name the request came in on. If the origin uses HTTPS, the proxy must have a valid certificate. If it uses HTTP, the proxy must not redirect HTTP to HTTPS, because the mod does not follow redirects.
 
-**NOTE: ~~Ghost Mode (currently) only works in Hitman™ 2~~**  
-**There is now a mod for (the steam version of) Hitman 3 that ports the files that are missing to make ghost mode possible from H2.**  
-**The mod, made by AnthonyFuller and MrMike, is available [on nexusmods](https://www.nexusmods.com/hitman3/mods/260).**
+Check that everything works:
 
-To use this software, download the patcher [here](https://gitlab.com/grappigegovert/localghost/-/jobs/artifacts/master/download?job=build_patcher).
+```sh
+docker compose ps
+docker compose logs --tail=100
+curl --fail https://ghost.example.com/healthz    # returns ok
+```
 
-Open the patcher and enter the IP address or domain name of the server you want to connect to.
-Make sure the patcher is running while you start the game.
+### Updates and backups
 
-##### Public servers : 
-_These servers are kindly provided by members of the community. I am not responsible for any custom content they might host._
+To update, pull the new code and run `docker compose up -d --build` again. Open rooms are kept in memory and end when the container restarts, so update when nobody is playing.
 
-| Host | Server content | Server region |
-| ------ | ------ | ------ |
-| gm.hitmaps.com | Hosts the HITMAPS™ roulette and ghost mode | Eastern US |
-| ghostmode.rdil.rocks | Hosts ghost mode only | Eastern US |
+Player profiles are stored in the Docker volume `localghost_userdata`. It kept its old name so that profiles from before the rename are not lost. `docker compose down` keeps the volume. `docker compose down -v` deletes it. To make a backup, run:
 
-The above servers can be found in the server drop-down in the patcher.
+```sh
+docker compose stop crossghost
+docker compose run --rm --no-deps -T crossghost tar -C /app/userdata -czf - . > userdata-backup.tar.gz
+docker compose start crossghost
+```
 
-If you don't want to use a public server, you or your opponent will have to host one. Install NodeJS and follow [Server hosters](#server-hosters) to start the server. You'll have to port-forward port 80 (or setup a different port) for other players to be able to connect. Other players can then enter [your IP address](https://ident.me/) in the patcher to connect to your server.
+## Connect the mod
 
-It should be obvious, but two players have to be connected to the same server to play a match together.
+The mod only offers servers that are built into it. To add your server, add an entry to `src/backend/servers.h` in the CrossGhost mod and build a new DLL. The README of the mod explains this step. The origin in the mod must be exactly the same as `PUBLIC_ORIGIN`, including the scheme and the port. Otherwise Host fails with a configuration mismatch. Both players must use the same server.
 
-Happy ghosting!
+## Tests
 
-##### Server hosters
+The tests for the room API and the relay need Node.js 22. Run `npm ci` and then `npm test` in the `Server` folder.
 
-For this fork, use NodeJS 22 or the container described above.
+## Project layout
 
-First, you have to install all dependencies by running `npm install`. This is only needed once (or after some updates).
-You can now start the server by running `node serb.js` or `npm start`.
-It is possible to run the server on a different port than port 80 by setting the `PORT` environment variable.
-Set `PUBLIC_ORIGIN` to the externally reachable origin when running outside the
-default deployment; it defaults to `https://hitmanghost.ramon.cc`. The integrated
-relay also listens on UDP 30002.
+- `Server/serb.js` starts the HTTP server and the UDP relay.
+- `Server/components/ghostRooms` has the room API and the relay.
+- `Server/contractdata` has the Ghost Mode contract of every map.
+- `Server/menudata` has the game menus and the list of maps in Invite Player.
+- `Server/static/index.html` is the player instruction page.
+- `Patcher` is the old LocalGhost patcher. CrossGhost does not need it.
+- `docs` has notes about the maps and the room protocol.
 
-##### Custom tiles
-In the menudata folder, there are two json files, `serverTile.template.json` and `featuredContracts.template.json`. These can be copied to `serverTile.json` and `featuredContracts.json` respectively and edited to suit your needs.
-Each gameversion (h1, h2, or h3) uses its own version of the `featuredContracts.json` file.
+## Credits and license
 
-`serverTile.json` controls the 'Current Server' livetile in the menu, and `featuredContracts.json` is a list of contractIds for contracts you want to display in the menu. Note that any contract you list here must have its contract data saved in the contractdata folder.
-
-
-##### Developers
-
-##### Experimental store-independent lobby backend
-
-This workspace adds a separate host/join-code API for future Steam/Epic native
-clients. It handles two-player rooms, compatibility, readiness and disconnects;
-it does **not** connect the stock game, fix Epic lobby creation or implement
-gameplay crossplay. See [the v1 API and native-client boundary](docs/ghost-lobby-v1.md).
-Use Node 22 and loopback-only testing: the legacy authentication is not safe for
-public hosting. Existing game-facing multiplayer endpoints remain unchanged.
-
-##### Server
-
-The server is written in NodeJS and serves as replacement for all http(s) servers that the game connects to.
-Without the patcher, the first connection the game makes is to `config.hitman.io` which serves some json that contains all other domains the game should use.
-This server returns json that makes the game connect to the same domain for all requests.
-
-Most parts of the server are split up into three versions: h1, h2, and h3; corresponding to the different releases of the game: HITMAN™ (2016), HITMAN™ 2, and HITMAN III.
-\
-When a request comes in, the request is assigned a req.gameVersion according to its steam/epic token appid, and routed to the version specific parts of the server, falling back to newer game versions if a request isn't handled by the version specific part.
-This means that most of the code is in the h3 subdirectories, with only some version-specific bits in the h1/h2 folders.
-
-To run this fork directly, use NodeJS 22.
-
-##### Set-up
-To install all the dependencies, run `npm install`. Now you can run `node serb.js` to start the server.
-
-##### Folder structure
-- components (Parts of the server, split up into components)
-- contractdata (Contracts - two, currently, one for each of the two ghost mode maps)
-- menudata (Files that dictate the contents of game menus)
-  - h1/h2/h3 a subfolder for each of the game versions
-    - images (Images to display in menus - currently only 4, for the emotes)
-    - menudata (Data to fill in the menus)
-    - menusystem (Structure of the menus)
-- node_modules (Server dependencies)
-- static (Some miscellaneous files that the server sends)
-- userdata (Data for all users that connect to the server, plus some default data)
-
-##### Patcher
-
-The patcher is written in C# using .NET Framework 4.0. While the patcher is running, it patches all unpatched processes named "HITMAN.EXE", "HITMAN2.EXE", or "HITMAN3.exe" once every second.
-The 'Patching' involves changing some bytes to make the game do the following things:
-- Connect to the specified host instead of the standard `config.hitman.io`. (By changing the config var `Online_VersionConfigDomain`)
-This defaults to `localhost`, but you can also make the game connect to remote instances of a LocalGhost server by entering its IP/domain.
-- Connect to that host using http instead of https
-- Send an authorization header regardless of protocol. This contains session/user details send with every request.
-- Make the game not disconnect on receiving invalid/incomplete dynamic resources (By changing the config var `OnlineResources_ForceOfflineOnFailure`)
-And optionally also:
-- Disable the game's certificate pinning for inspecting network traffic.
-
-##### Set-up
-The included .sln or .csproj files should be openable with visual studio. Nothing special.
-
-##### License
-All code included in this project is licensed under the zlib license.
-A copy of the zlib license can be found in the LICENSE file
-
-##### Credits
-
-Coded for the most part by @grappigegovert, with contributions from:
- - @AnthonyFuller1
- - @rdil
- - @mike-koch
- - @hardIware
- - @Notex
-
-Check out the [Contributors tab for more info](https://gitlab.com/grappigegovert/localghost/-/graphs/master)
+The original LocalGhost code was written by grappigegovert with help from AnthonyFuller1, rdil, mike-koch, hardIware and Notex. All code is under the zlib license, which you can find in the LICENSE file.
